@@ -20,8 +20,8 @@ export default function Login() {
             
             localStorage.setItem('token', response.data.access_token);
             localStorage.setItem('rol', response.data.id_rol);
+            localStorage.setItem('nombre', response.data.nombre);
             
-            // --- LÓGICA DE REDIRECCIÓN POR ROLES ---
             const idRol = parseInt(response.data.id_rol, 10);
             
             if (idRol === 1) navigate('/directora');
@@ -39,9 +39,7 @@ export default function Login() {
         }
     };
 
-    // --- NUEVA LÓGICA DE RECUPERACIÓN DE CONTRASEÑA ---
     const handleRecuperarPassword = async () => {
-        // 1. Pedir el RUT
         const { value: rutRecuperacion } = await Swal.fire({
             title: 'Recuperar Contraseña',
             input: 'text',
@@ -54,10 +52,8 @@ export default function Login() {
         if (!rutRecuperacion) return;
 
         try {
-            // Solicitar código al backend
             await api.post(`/api/auth/recuperar-password?rut=${rutRecuperacion}`);
             
-            // 2. Pedir el Código
             const { value: codigo } = await Swal.fire({
                 title: 'Ingresa el Código',
                 text: 'Revisa la terminal de tu backend (Simulador de correo)',
@@ -69,7 +65,6 @@ export default function Login() {
 
             if (!codigo) return;
 
-            // 3. Pedir la nueva contraseña
             const { value: nuevaPassword } = await Swal.fire({
                 title: 'Nueva Contraseña',
                 input: 'password',
@@ -80,7 +75,6 @@ export default function Login() {
 
             if (!nuevaPassword) return;
 
-            // Enviar datos finales al backend
             await api.post('/api/auth/reset-password', {
                 rut: rutRecuperacion,
                 codigo: codigo,

@@ -1,40 +1,52 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Login from './pages/Login';
 import ProtectedRoute from './components/ProtectedRoute';
-import Layout from './components/Layout'; // Importamos el Layout
-
+import Layout from './components/Layout';
 import DashboardDirectora from './pages/directora/DashboardDirectora';
-import PanelSubdireccion from './pages/subdireccion/PanelSubdireccion';
-import PanelGestor from './pages/gestor/PanelGestor';
+import ReportesDirectora from './pages/directora/ReportesDirectora';
+import AuditoriaDirectora from './pages/directora/AuditoriaDirectora';
 import PanelJefe from './pages/jefe_programa/PanelJefe';
+import TransversalesJefe from './pages/jefe_programa/TransversalesJefe';
+import PanelGestor from './pages/gestor/PanelGestor';
+import ParametrizacionMetas from './pages/gestor/ParametrizacionMetas';
+import CargaGestor from './pages/gestor/CargaGestor';
+import ReportesAuditoriaGestor from './pages/gestor/ReportesAuditoriaGestor';
+import PanelSubdireccion from './pages/subdireccion/PanelSubdireccion';
+import ParametrizacionSubdireccion from './pages/subdireccion/ParametrizacionSubdireccion';
+import ReportesSubdireccion from './pages/subdireccion/ReportesSubdireccion';
 
 export default function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Login />} />
+    return (
+        <BrowserRouter>
+            <Routes>
+                <Route path="/" element={<Login/>} />
 
-        {/* Envolvemos todas las rutas protegidas dentro de Layout */}
-        <Route element={<Layout />}>
-          
-            <Route element={<ProtectedRoute rolesPermitidos={[1]} />}>
-                <Route path="/directora" element={<DashboardDirectora />} />
-            </Route>
+                <Route element={<Layout/>}>
+                    <Route element={<ProtectedRoute rolesPermitidos={[1]} />}>
+                        <Route path="/directora" element={<DashboardDirectora />} />
+                        <Route path="/directora/reportes" element={<ReportesDirectora />} />
+                    </Route>
 
-            <Route element={<ProtectedRoute rolesPermitidos={[2]} />}>
-                <Route path="/jefe-programa" element={<PanelJefe />} />
-            </Route>
+                    <Route element={<ProtectedRoute rolesPermitidos={[2]}/>}>
+                        <Route path="/jefe-programa" element={<PanelJefe/>} />
+                        <Route path="/jefe-programa/transversales" element={<TransversalesJefe/>} />
+                    </Route>
 
-            <Route element={<ProtectedRoute rolesPermitidos={[3]} />}>
-                <Route path="/gestor" element={<PanelGestor />} />
-            </Route>
+                    <Route element={<ProtectedRoute rolesPermitidos={[3]} />}>
+                        <Route path="/gestor" element={<PanelGestor />} />
+                        <Route path="/gestor/parametrizacion" element={<ParametrizacionMetas />} />
+                        <Route path="/gestor/carga-rem" element={<CargaGestor />} />
+                        <Route path="/gestor/reportes" element={<ReportesSubdireccion />} />
+                        <Route path="/gestor/auditoria" element={<AuditoriaDirectora />} />
+                    </Route>
 
-            <Route element={<ProtectedRoute rolesPermitidos={[4]} />}>
-                <Route path="/subdireccion" element={<PanelSubdireccion />} />
-            </Route>
-            
-        </Route>
-      </Routes>
-    </BrowserRouter>
-  );
+                    <Route element={<ProtectedRoute rolesPermitidos={[4]}/>}>
+                        <Route path="/subdireccion" element={<PanelSubdireccion/>} />
+                        <Route path="/subdireccion/parametrizacion" element={<ParametrizacionSubdireccion/>} />
+                        <Route path="/subdireccion/reportes" element={<ReportesSubdireccion/>} />
+                    </Route>
+                </Route>
+            </Routes>
+        </BrowserRouter>
+    );
 }
