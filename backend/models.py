@@ -30,17 +30,22 @@ class Usuario(Base):
 class ConfigIndicadorMeta(Base):
     __tablename__ = "cfg_indicador_meta"
 
-    id_indicador = Column(Integer, primary_key=True, index=True)
-    codigo = Column(String(50), unique=True, nullable=False)
-    nombre = Column(String(150), nullable=False)
-    area_programa = Column(String(100), nullable=False)
+    id = Column(Integer, primary_key=True, index=True)
+    codigo = Column(String(30), unique=True, nullable=False, index=True)
+    nombre = Column(String(200), nullable=False)
+    instrumento = Column(String(20), nullable=False, default="IAAPS")
+    area_programa = Column(String(100), nullable=False, default="Transversal")
     es_transversal = Column(Boolean, default=False)
-    formula_tipo = Column(String(50), nullable=False, default="PORCENTAJE_CON_EXTRASISTEMA")
-    meta_esperada_pct = Column(Numeric(5, 2), nullable=False, default=80.0)
-    hoja_excel = Column(String(50), nullable=False, default="REM_General")
-    celda_denominador = Column(String(10), nullable=False, default="J25")
-    celda_numerador = Column(String(10), nullable=False, default="M40")
-    usar_piv_oficial = Column(Boolean, default=False)
+    anio = Column(Integer, nullable=False, index=True, default=2026)
+    serie_rem = Column(String(20), nullable=False, index=True, default="REM_A")
+    hoja_excel = Column(String(100), nullable=False)
+    celda_numerador = Column(String(15), nullable=False)
+    origen_denominador = Column(String(20), default="CELDA_REM")
+    celda_denominador = Column(String(15), nullable=True)
+    filtro_piv = Column(JSONB, nullable=True)
+    incluye_extrasistema = Column(Boolean, default=False)
+    meta_anual = Column(Numeric(5, 2), nullable=False)
+    metas_corte = Column(JSONB, nullable=False, default=dict)
     activo = Column(Boolean, default=True)
 
 
@@ -58,11 +63,19 @@ class TablaRemMensual(Base):
     __tablename__ = "trn_rem_mensual"
 
     id_rem = Column(Integer, primary_key=True, index=True)
-    mes = Column(String(20), nullable=False)
-    anio = Column(Integer, nullable=False)
-    hoja_excel = Column(String(50))
+    codigo_indicador = Column(String(30), nullable=True, index=True)
+    serie_rem = Column(String(20), nullable=True)
+    mes = Column(String(20), nullable=False, index=True)
+    anio = Column(Integer, nullable=False, index=True)
+    version = Column(Integer, nullable=False, default=1)
+    nombre_archivo = Column(String(255), nullable=True)
+    sha256_archivo = Column(String(64), nullable=True)
+    hoja_excel = Column(String(100))
     celda_referencia = Column(String(50))
     valor_obtenido = Column(Integer)
+    estado = Column(String(20), nullable=False, default="VIGENTE")
+    motivo_reemplazo = Column(String(500), nullable=True)
+    fecha_carga = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     id_usuario_carga = Column(Integer, ForeignKey("trn_usuario.id_usuario"))
 
 
@@ -90,6 +103,11 @@ class TablaContinuidadIAAPS(Base):
     __tablename__ = "trn_continuidad_iaaps"
 
     id_cont = Column(Integer, primary_key=True, index=True)
+    codigo_indicador = Column(String(30), nullable=True, index=True)
+    instrumento = Column(String(20), nullable=True, default="IAAPS")
     mes = Column(String(20), nullable=False)
     anio = Column(Integer, nullable=False)
     porcentaje_obtenido = Column(Numeric(5, 2), nullable=False)
+    meta_exigida = Column(Numeric(5, 2), nullable=True)
+    brecha_prestaciones = Column(Integer, nullable=True, default=0)
+    estado_cumplimiento = Column(String(30), nullable=True)

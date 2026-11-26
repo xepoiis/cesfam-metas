@@ -6,161 +6,118 @@ import Swal from 'sweetalert2';
 export default function Login() {
     const [rut, setRut] = useState('');
     const [password, setPassword] = useState('');
-    const [error, setError] = useState('');
     const [cargando, setCargando] = useState(false);
     const navigate = useNavigate();
+
+    const rutasPorRol = {
+        1: '/directora',
+        2: '/jefe-programa',
+        3: '/gestor',
+        4: '/subdireccion',
+    };
 
     const handleLogin = async (e) => {
         e.preventDefault();
         setCargando(true);
-        setError('');
-        
         try {
-            const response = await api.post(`/api/auth/login?rut=${rut}&password=${password}`);
-            
+            const response = await api.post('/api/auth/login', null, {
+                params: { rut: rut.trim(), password },
+            });
+
             localStorage.setItem('token', response.data.access_token);
             localStorage.setItem('rol', response.data.id_rol);
             localStorage.setItem('nombre', response.data.nombre);
-            
-            const idRol = parseInt(response.data.id_rol, 10);
-            
-            if (idRol === 1) navigate('/directora');
-            else if (idRol === 2) navigate('/jefe-programa');
-            else if (idRol === 3) navigate('/gestor');
-            else if (idRol === 4) navigate('/subdireccion');
-            else {
-                alert("Rol no reconocido");
-                navigate('/');
-            }
 
-        } catch (err) {
-            setError('RUT o contraseña incorrectos');
+            navigate(rutasPorRol[response.data.id_rol] || '/');
+        } catch (error) {
+            Swal.fire(
+                'Acceso Denegado',
+                error.response?.data?.detail || 'RUT o contraseña incorrectos.',
+                'error'
+            );
+        } finally {
             setCargando(false);
         }
     };
 
-    const handleRecuperarPassword = async () => {
-        const { value: rutRecuperacion } = await Swal.fire({
-            title: 'Recuperar Contraseña',
-            input: 'text',
-            inputLabel: 'Ingresa tu RUT (ej: 12345678-9)',
-            showCancelButton: true,
-            confirmButtonText: 'Enviar Código',
-            confirmButtonColor: '#1e40af',
-        });
-
-        if (!rutRecuperacion) return;
-
-        try {
-            await api.post(`/api/auth/recuperar-password?rut=${rutRecuperacion}`);
-            
-            const { value: codigo } = await Swal.fire({
-                title: 'Ingresa el Código',
-                text: 'Revisa la terminal de tu backend (Simulador de correo)',
-                input: 'text',
-                showCancelButton: true,
-                confirmButtonText: 'Validar Código',
-                confirmButtonColor: '#1e40af',
-            });
-
-            if (!codigo) return;
-
-            const { value: nuevaPassword } = await Swal.fire({
-                title: 'Nueva Contraseña',
-                input: 'password',
-                showCancelButton: true,
-                confirmButtonText: 'Guardar Contraseña',
-                confirmButtonColor: '#10b981',
-            });
-
-            if (!nuevaPassword) return;
-
-            await api.post('/api/auth/reset-password', {
-                rut: rutRecuperacion,
-                codigo: codigo,
-                nueva_password: nuevaPassword
-            });
-
-            Swal.fire('¡Éxito!', 'Tu contraseña ha sido actualizada. Ya puedes iniciar sesión.', 'success');
-
-        } catch (err) {
-            Swal.fire('Error', err.response?.data?.detail || 'Hubo un problema al procesar la solicitud', 'error');
-        }
-    };
-
     return (
-        <div className="absolute inset-0 bg-slate-100 z-50 flex items-center justify-center">
-            
-            <div className="bg-white p-10 rounded-2xl shadow-2xl w-96 max-w-md transform transition-all">
-                
-                <div className="text-center mb-8">
-                    <div className="bg-brand-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
-                        <i className="fa-solid fa-hospital text-brand-800 text-4xl"></i>
+        <div className="min-h-screen bg-gradient-to-br from-brand-900 via-sidebar to-[#072629] flex items-center justify-center p-4">
+            <div className="max-w-3xl w-full bg-white rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12">
+                {/* Panel Izquierdo */}
+                <div className="md:col-span-5 bg-gradient-to-b from-brand-800 to-sidebar text-white p-8 flex flex-col justify-between">
+                    <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center">
+                        <i className="fa-solid fa-house-medical text-2xl text-teal-200"></i>
                     </div>
-                    <h2 className="text-2xl font-bold text-slate-800">CESFAM Santa Rosa</h2>
-                    <p className="text-sm text-slate-500 mt-1">Plataforma de Metas e IAAPS</p>
+
+                    <div className="my-8 md:my-0">
+                        <h1 className="text-2xl font-extrabold tracking-tight">
+                            CESFAM Santa Rosa
+                        </h1>
+                        <p className="text-sm text-teal-200/90 mt-1">
+                            Metas Sanitarias e IAAPS
+                        </p>
+                    </div>
+
+                    <p className="text-xs text-teal-300/75">
+                        Salud Municipal • Temuco
+                    </p>
                 </div>
-                
-                <form onSubmit={handleLogin} className="space-y-4">
-                    
-                    <div>
-                        <label className="block text-sm font-semibold text-slate-600 mb-1">RUT Funcionario</label>
-                        <div className="relative">
-                            <i className="fa-solid fa-id-card absolute left-3 top-3.5 text-slate-400"></i>
-                            <input 
-                                type="text" 
-                                className="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors" 
-                                placeholder="12345678-9" 
-                                value={rut} 
-                                onChange={(e) => setRut(e.target.value)} 
-                                required 
-                            />
-                        </div>
-                    </div>
 
-                    <div>
-                        <label className="block text-sm font-semibold text-slate-600 mb-1">Contraseña</label>
-                        <div className="relative">
-                            <i className="fa-solid fa-lock absolute left-3 top-3.5 text-slate-400"></i>
-                            <input 
-                                type="password" 
-                                className="w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors" 
-                                placeholder="••••••••" 
-                                value={password} 
-                                onChange={(e) => setPassword(e.target.value)} 
-                                required 
-                            />
-                        </div>
-                    </div>
-                    
-                    {error && (
-                        <div className="text-center p-2 bg-red-50 text-red-600 border border-red-200 rounded text-sm font-semibold">
-                            <i className="fa-solid fa-circle-exclamation mr-1"></i> {error}
-                        </div>
-                    )}
+                {/* Panel Derecho */}
+                <div className="md:col-span-7 p-8 md:p-10 flex flex-col justify-center">
+                    <h2 className="text-2xl font-extrabold text-slate-800 mb-6">
+                        Iniciar Sesión
+                    </h2>
 
-                    <div className="text-right">
-                        <button 
-                            type="button" 
-                            onClick={handleRecuperarPassword}
-                            className="text-xs text-brand-800 hover:text-brand-900 font-semibold hover:underline"
+                    <form onSubmit={handleLogin} className="space-y-4">
+                        <div>
+                            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                                RUT
+                            </label>
+                            <div className="relative">
+                                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                    <i className="fa-regular fa-id-card"></i>
+                                </span>
+                                <input
+                                    type="text"
+                                    value={rut}
+                                    onChange={(e) => setRut(e.target.value)}
+                                    placeholder="11111111-1"
+                                    className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                                    required
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                                Contraseña
+                            </label>
+                            <div className="relative">
+                                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                    <i className="fa-solid fa-lock"></i>
+                                </span>
+                                <input
+                                    type="password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    placeholder="••••••••"
+                                    className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                                    required
+                                />
+                            </div>
+                        </div>
+
+                        <button
+                            type="submit"
+                            disabled={cargando}
+                            className="w-full bg-brand-800 hover:bg-brand-900 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-brand-800/20 transition-all text-sm flex items-center justify-center space-x-2 mt-2"
                         >
-                            ¿Olvidaste tu contraseña?
+                            <span>{cargando ? 'Ingresando...' : 'Ingresar'}</span>
+                            {!cargando && <i className="fa-solid fa-arrow-right"></i>}
                         </button>
-                    </div>
-
-                    <button 
-                        type="submit" 
-                        disabled={cargando}
-                        className="w-full bg-brand-800 hover:bg-brand-900 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:transform-none"
-                    >
-                        {cargando ? (
-                            <span><i className="fa-solid fa-spinner fa-spin mr-2"></i> Autenticando...</span>
-                        ) : (
-                            <span><i className="fa-solid fa-right-to-bracket mr-2"></i> Iniciar Sesión</span>
-                        )}
-                    </button>
-                </form>
+                    </form>
+                </div>
             </div>
         </div>
     );

@@ -4,13 +4,11 @@ import Header from './Header';
 
 export default function Layout() {
     return (
-        <div className="bg-slate-50 font-sans text-slate-800 h-screen overflow-hidden flex">
+        <div className="flex h-screen overflow-hidden bg-[#F4F7F8]">
             <Sidebar />
-            
-            <div className="flex-grow flex flex-col h-full overflow-hidden">
+            <div className="flex-1 flex flex-col overflow-hidden">
                 <Header />
-                <main className="flex-grow p-8 overflow-y-auto">
-                    {/* Aquí es donde React renderiza el Dashboard, PanelGestor, etc. */}
+                <main className="flex-1 overflow-y-auto p-6 md:p-8">
                     <Outlet />
                 </main>
             </div>

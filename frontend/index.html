@@ -2,28 +2,49 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CESFAM Santa Rosa - React</title>
-    
-    <!-- Tailwind CSS (CDN para desarrollo rápido) -->
+    <title>CESFAM Santa Rosa | Gestión de Metas Sanitarias</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+    />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
         theme: {
           extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            },
             colors: {
-              brand: { 900: '#1e3a8a', 800: '#1e40af', 500: '#3b82f6', 100: '#dbeafe' },
-              sidebar: '#0f172a'
-            }
-          }
-        }
-      }
+              sidebar: '#0B3B3E',
+              brand: {
+                50: '#F0F9F9',
+                100: '#D6F0F0',
+                200: '#B0E0E1',
+                500: '#17858C',
+                600: '#126B71',
+                700: '#0E5459',
+                800: '#0B4246',
+                900: '#082F32',
+              },
+              salud: {
+                coral: '#C83E3B',
+                menta: '#E6F4F1',
+              },
+            },
+          },
+        },
+      };
     </script>
-    <!-- FontAwesome -->
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   </head>
-  <body>
+  <body class="bg-[#F4F7F8] text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-900">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
