@@ -22,21 +22,27 @@ export default function TransversalesJefe() {
                     <thead className="bg-slate-800 text-slate-200 text-xs uppercase">
                         <tr>
                             <th className="px-6 py-3 text-left">Código</th>
+                            <th className="px-6 py-3 text-left">Instrumento</th>
                             <th className="px-6 py-3 text-left">Indicador Transversal</th>
-                            <th className="px-6 py-3 text-right">Meta Exigida</th>
+                            <th className="px-6 py-3 text-left">Hoja / Celdas</th>
+                            <th className="px-6 py-3 text-right">Meta Anual</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
                         {transversales.map((t) => (
-                            <tr key={t.id_indicador}>
+                            <tr key={t.id || t.id_indicador} className="hover:bg-slate-50">
                                 <td className="px-6 py-3 font-mono font-bold text-brand-800">{t.codigo}</td>
+                                <td className="px-6 py-3 text-xs font-semibold text-slate-600">{t.instrumento}</td>
                                 <td className="px-6 py-3">{t.nombre}</td>
-                                <td className="px-6 py-3 text-right font-bold">{t.meta_esperada_pct}%</td>
+                                <td className="px-6 py-3 font-mono text-xs text-slate-600">
+                                    {t.hoja_excel} ({t.celda_numerador} / {t.origen_denominador === 'PIV_MENSUAL' ? 'PIV' : t.celda_denominador})
+                                </td>
+                                <td className="px-6 py-3 text-right font-bold">{t.meta_anual ?? t.meta_esperada_pct}%</td>
                             </tr>
                         ))}
                         {transversales.length === 0 && (
                             <tr>
-                                <td colSpan="3" className="px-6 py-6 text-center text-slate-400">
+                                <td colSpan="5" className="px-6 py-6 text-center text-slate-400">
                                     No hay indicadores transversales parametrizados aún.
                                 </td>
                             </tr>

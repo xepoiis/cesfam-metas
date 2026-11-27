@@ -2,6 +2,20 @@ import { useState, useEffect } from 'react';
 import api from '../../services/api';
 import Swal from 'sweetalert2';
 
+function extraerMensajeError(error, fallback = 'Ocurrió un error inesperado.') {
+    const detail = error.response?.data?.detail;
+    if (Array.isArray(detail)) {
+        return detail
+            .map((err) => {
+                const campo = Array.isArray(err.loc) ? err.loc.slice(1).join('.') : '';
+                return campo ? `${campo}: ${err.msg}` : err.msg;
+            })
+            .join(' | ');
+    }
+    if (typeof detail === 'string') return detail;
+    return fallback;
+}
+
 export default function PanelGestor() {
     const [usuarios, setUsuarios] = useState([]);
 
@@ -21,16 +35,22 @@ export default function PanelGestor() {
     const rolesUI = {
         1: { nombre: 'Directora', icono: 'fa-user-tie', color: 'text-brand-500' },
         2: { nombre: 'Jefe de Programa', icono: 'fa-user-doctor', color: 'text-blue-500' },
-        3: { nombre: 'Gestor', icono: 'fa-users-gear', color: 'text-purple-500' },
+        3: { nombre: 'GDI (Gestor)', icono: 'fa-users-gear', color: 'text-purple-500' },
         4: { nombre: 'Subdirección', icono: 'fa-user-shield', color: 'text-amber-500' },
     };
 
-    const handleToggleEstado = async (idUsuario) => {
+    const handleToggleEstado = async (user) => {
         try {
-            await api.patch(`/api/auth/usuarios/${idUsuario}/estado`);
+            await api.patch(`/api/auth/usuarios/${user.id_usuario}/estado`, {
+                activo: !user.activo,
+            });
             fetchUsuarios();
         } catch (err) {
-            Swal.fire('Error', 'No se pudo cambiar el estado del usuario', 'error');
+            Swal.fire(
+                'Error',
+                extraerMensajeError(err, 'No se pudo cambiar el estado del usuario'),
+                'error'
+            );
         }
     };
 
@@ -44,10 +64,10 @@ export default function PanelGestor() {
                 <input id="swal-pass" type="password" class="swal2-input" placeholder="Contraseña Temporal">
                 <select id="swal-rol" class="swal2-select" style="width: 75%; padding: 10px; margin-top: 12px;">
                     <option value="" disabled selected>Seleccione el Rol del Sistema</option>
-                    <option value="1">Directora</option>
-                    <option value="2">Jefe de Programa</option>
-                    <option value="3">Gestor de Información</option>
-                    <option value="4">Subdirección</option>
+                    <option value="Directora">Directora</option>
+                    <option value="Jefe de Programa">Jefe de Programa</option>
+                    <option value="GDI">Gestor de Información (GDI)</option>
+                    <option value="Subdireccion">Subdirección</option>
                 </select>
                 <input id="swal-prog" class="swal2-input" placeholder="Programa (Solo si es Jefe de Programa, ej: Cardiovascular)">
             `,
@@ -56,17 +76,26 @@ export default function PanelGestor() {
             confirmButtonText: 'Crear Funcionario',
             confirmButtonColor: '#1e40af',
             preConfirm: () => {
-                const rut = document.getElementById('swal-rut').value;
-                const nombre = document.getElementById('swal-nombre').value;
-                const email = document.getElementById('swal-email').value;
+                const rut = document.getElementById('swal-rut').value.trim();
+                const nombre = document.getElementById('swal-nombre').value.trim();
+                const email = document.getElementById('swal-email').value.trim();
                 const password = document.getElementById('swal-pass').value;
-                const id_rol = document.getElementById('swal-rol').value;
-                const programa_asignado = document.getElementById('swal-prog').value || null;
-                if (!rut || !nombre || !email || !password || !id_rol) {
-                    Swal.showValidationMessage('RUT, nombre, correo, contraseña y rol son obligatorios.');
+                const rol = document.getElementById('swal-rol').value;
+                const programa_asignado = document.getElementById('swal-prog').value.trim() || null;
+
+                if (!rut || !nombre || !password || !rol) {
+                    Swal.showValidationMessage('RUT, nombre, contraseña y rol son obligatorios.');
                     return false;
                 }
-                return { rut, nombre, email, password, id_rol: parseInt(id_rol, 10), programa_asignado };
+
+                return {
+                    rut,
+                    nombre,
+                    email: email || null,
+                    password,
+                    rol,
+                    programa_asignado,
+                };
             },
         });
 
@@ -76,7 +105,11 @@ export default function PanelGestor() {
                 Swal.fire('Usuario Creado', response.data.mensaje, 'success');
                 fetchUsuarios();
             } catch (error) {
-                Swal.fire('Error', error.response?.data?.detail || 'No se pudo crear el usuario', 'error');
+                Swal.fire(
+                    'Error al Crear Usuario',
+                    extraerMensajeError(error, 'No se pudo crear el usuario'),
+                    'error'
+                );
             }
         }
     };
@@ -109,14 +142,14 @@ export default function PanelGestor() {
                     </thead>
                     <tbody className="bg-white divide-y divide-slate-200 text-sm">
                         {usuarios.map((user) => (
-                            <tr key={user.id} className="hover:bg-slate-50">
+                            <tr key={user.id_usuario} className="hover:bg-slate-50">
                                 <td className="px-6 py-4">
                                     <div className="font-bold text-slate-900">{user.nombre}</div>
                                     <div className="text-xs text-slate-500">{user.rut}</div>
                                 </td>
                                 <td className="px-6 py-4 font-semibold text-slate-700">
                                     <i className={`fa-solid ${rolesUI[user.id_rol]?.icono || 'fa-user'} ${rolesUI[user.id_rol]?.color || 'text-slate-500'} mr-2`}></i>
-                                    {rolesUI[user.id_rol]?.nombre || 'Rol Desconocido'}
+                                    {rolesUI[user.id_rol]?.nombre || user.rol || 'Rol Desconocido'}
                                 </td>
                                 <td className="px-6 py-4 text-slate-600">{user.programa_asignado || 'Global / No aplica'}</td>
                                 <td className="px-6 py-4 text-center">
@@ -128,7 +161,7 @@ export default function PanelGestor() {
                                 </td>
                                 <td className="px-6 py-4 text-center">
                                     <button
-                                        onClick={() => handleToggleEstado(user.id)}
+                                        onClick={() => handleToggleEstado(user)}
                                         className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1 rounded"
                                     >
                                         {user.activo ? 'Bloquear' : 'Activar'}

@@ -1,220 +1,313 @@
-import jwt
-import random
-import string
-from typing import Optional, List
+import os
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, Header, status
-from sqlalchemy.orm import Session
+from typing import List, Optional
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from passlib.context import CryptContext
 from pydantic import BaseModel
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
 from database import get_db
-from models import Usuario
+from models import Usuario, SysRole, LogAuditoria
+from schemas import UsuarioCreate, UsuarioLogin, RolUsuario
 
-router = APIRouter(prefix="/api/auth", tags=["Autenticación"])
-
-SECRET_KEY = "Firma_Secreta_CESFAM_2026_Segura_32Bytes"
+SECRET_KEY = os.getenv("JWT_SECRET_KEY", "cesfam_santa_rosa_temuco_secret_key_2026")
 ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 480
+
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")
+
+router = APIRouter(prefix="/api/auth", tags=["Autenticación y Gestión de Usuarios"])
+
+MAPA_ROL_NOMBRE_A_ID = {
+    RolUsuario.directora: 1,
+    RolUsuario.jefe: 2,
+    RolUsuario.gestor: 3,
+    RolUsuario.subdireccion: 4,
+}
+
+
+def _truncar_password(password: str) -> str:
+    return password.encode("utf-8")[:72].decode("utf-8", errors="ignore")
+
+
+def verificar_password(plain_password: str, hashed_password: str) -> bool:
+    return pwd_context.verify(_truncar_password(plain_password), hashed_password)
+
+
+def hashear_password(password: str) -> str:
+    return pwd_context.hash(_truncar_password(password))
+
+
+def crear_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
+    to_encode.update({"exp": expire})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
 def obtener_usuario_actual(
-    authorization: Optional[str] = Header(None),
+    token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> Usuario:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token de autenticación no proporcionado o formato inválido",
-        )
-
-    token = authorization.split(" ", 1)[1].strip()
+    credenciales_exc = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="No se pudieron validar las credenciales o el token ha expirado.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        rut_usuario: Optional[str] = payload.get("sub")
-        if not rut_usuario:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Token inválido: sujeto no encontrado",
-            )
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="El token ha expirado, inicie sesión nuevamente",
-        )
-    except jwt.InvalidTokenError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido",
-        )
+        rut: Optional[str] = payload.get("sub")
+        if not rut:
+            raise credenciales_exc
+    except jwt.PyJWTError:
+        raise credenciales_exc
 
-    usuario = db.query(Usuario).filter(Usuario.rut == rut_usuario).first()
+    usuario = db.query(Usuario).filter(func.lower(Usuario.rut) == rut.strip().lower()).first()
     if not usuario or not usuario.activo:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuario no válido o inactivo",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Usuario inactivo o inexistente en el sistema.",
         )
-
     return usuario
 
 
 def requerir_roles(roles_permitidos: List[int]):
-    """
-    Dependencia RBAC (RF-02): restringe un endpoint exclusivamente a los
-    identificadores de rol autorizados según la matriz institucional.
-    """
     def verificador(usuario_actual: Usuario = Depends(obtener_usuario_actual)) -> Usuario:
         if usuario_actual.id_rol not in roles_permitidos:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="No tienes permisos institucionales para realizar esta acción.",
+                detail="No posee permisos institucionales para ejecutar esta operación.",
             )
         return usuario_actual
 
     return verificador
 
 
-@router.post("/login")
-def login(rut: str, password: str, db: Session = Depends(get_db)):
-    usuario = db.query(Usuario).filter(Usuario.rut == rut).first()
-
-    if not usuario or not pwd_context.verify(password, usuario.password_hash):
-        raise HTTPException(status_code=401, detail="RUT o contraseña incorrectos")
-
+def _autenticar_usuario(db: Session, rut: str, password: str) -> dict:
+    usuario = db.query(Usuario).filter(func.lower(Usuario.rut) == rut.strip().lower()).first()
+    if not usuario or not verificar_password(password, usuario.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="RUT o contraseña incorrectos.",
+        )
     if not usuario.activo:
-        raise HTTPException(status_code=400, detail="Usuario inactivo")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="La cuenta se encuentra desactivada. Contacte al Gestor de Información.",
+        )
 
     usuario.ultimo_acceso = datetime.now(timezone.utc)
+    rol_obj = db.query(SysRole).filter(SysRole.id_rol == usuario.id_rol).first()
+    nombre_rol = rol_obj.nombre_rol if rol_obj else "Desconocido"
+
+    token = crear_access_token(
+        data={
+            "sub": usuario.rut,
+            "id_usuario": usuario.id_usuario,
+            "nombre": usuario.nombre,
+            "id_rol": usuario.id_rol,
+            "rol": nombre_rol,
+            "programa_asignado": usuario.programa_asignado,
+        }
+    )
     db.commit()
-
-    payload = {
-        "sub": usuario.rut,
-        "nombre": usuario.nombre,
-        "id_rol": usuario.id_rol,
-        "programa": usuario.programa_asignado,
-        "exp": datetime.now(timezone.utc) + timedelta(hours=2),
-    }
-
-    token_real = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
     return {
-        "access_token": token_real,
+        "access_token": token,
         "token_type": "bearer",
-        "id_rol": usuario.id_rol,
-        "nombre": usuario.nombre,
-        "programa_asignado": usuario.programa_asignado,
+        "usuario": {
+            "id_usuario": usuario.id_usuario,
+            "rut": usuario.rut,
+            "nombre": usuario.nombre,
+            "email": usuario.email,
+            "id_rol": usuario.id_rol,
+            "rol": nombre_rol,
+            "programa_asignado": usuario.programa_asignado,
+        },
     }
 
 
-class ResetPasswordRequest(BaseModel):
-    rut: str
-    codigo: str
-    nueva_password: str
+@router.post("/login")
+def login_json(datos: UsuarioLogin, db: Session = Depends(get_db)):
+    return _autenticar_usuario(db, datos.rut, datos.password)
 
 
-@router.post("/recuperar-password")
-def solicitar_codigo(rut: str, db: Session = Depends(get_db)):
-    usuario = db.query(Usuario).filter(Usuario.rut == rut).first()
-    if not usuario:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
-
-    codigo = "".join(random.choices(string.digits, k=6))
-    usuario.codigo_recuperacion = codigo
-    db.commit()
-
-    print(
-        f"\n{'='*50}\nSIMULADOR EMAIL CESFAM\nPara: {usuario.email}\n"
-        f"Asunto: Código de Recuperación\nTu código de seguridad es: {codigo}\n{'='*50}\n"
-    )
-
-    return {"mensaje": "Código enviado al correo asociado"}
+@router.post("/token")
+def login_swagger_oauth2(
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+):
+    return _autenticar_usuario(db, form_data.username, form_data.password)
 
 
-@router.post("/reset-password")
-def reset_password(datos: ResetPasswordRequest, db: Session = Depends(get_db)):
-    usuario = db.query(Usuario).filter(Usuario.rut == datos.rut).first()
-
-    if not usuario or usuario.codigo_recuperacion != datos.codigo:
-        raise HTTPException(status_code=400, detail="Código inválido o expirado")
-
-    usuario.password_hash = pwd_context.hash(datos.nueva_password)
-    usuario.codigo_recuperacion = None
-    db.commit()
-
-    return {"mensaje": "Contraseña actualizada con éxito"}
-
-
-class UsuarioCreate(BaseModel):
-    rut: str
-    nombre: str
-    email: str
-    password: str
-    id_rol: int
-    programa_asignado: Optional[str] = None
+@router.get("/me")
+def perfil_actual(
+    db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual),
+):
+    rol_obj = db.query(SysRole).filter(SysRole.id_rol == usuario_actual.id_rol).first()
+    return {
+        "id_usuario": usuario_actual.id_usuario,
+        "rut": usuario_actual.rut,
+        "nombre": usuario_actual.nombre,
+        "email": usuario_actual.email,
+        "id_rol": usuario_actual.id_rol,
+        "rol": rol_obj.nombre_rol if rol_obj else None,
+        "programa_asignado": usuario_actual.programa_asignado,
+        "activo": usuario_actual.activo,
+    }
 
 
 @router.post("/crear-usuario", status_code=status.HTTP_201_CREATED)
-def crear_usuario_manual(
-    user: UsuarioCreate,
+def crear_usuario(
+    datos: UsuarioCreate,
     db: Session = Depends(get_db),
-    admin_actual: Usuario = Depends(requerir_roles([3])),
+    usuario_actual: Usuario = Depends(requerir_roles([3])),
 ):
-    usuario_existente = db.query(Usuario).filter(Usuario.rut == user.rut).first()
-    if usuario_existente:
-        raise HTTPException(status_code=400, detail="El RUT ya está registrado en el sistema")
+    rut_norm = datos.rut.strip()
+    existente = db.query(Usuario).filter(func.lower(Usuario.rut) == rut_norm.lower()).first()
+    if existente:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Ya existe un usuario registrado con el RUT {rut_norm}.",
+        )
 
-    password_segura = user.password[:72]
-    hash_password = pwd_context.hash(password_segura)
-
-    nuevo_usuario = Usuario(
-        rut=user.rut,
-        nombre=user.nombre,
-        email=user.email,
-        password_hash=hash_password,
-        id_rol=user.id_rol,
-        programa_asignado=user.programa_asignado,
+    id_rol = MAPA_ROL_NOMBRE_A_ID[datos.rol]
+    nuevo = Usuario(
+        rut=rut_norm,
+        nombre=datos.nombre.strip(),
+        email=datos.email.strip() if datos.email else None,
+        password_hash=hashear_password(datos.password),
+        id_rol=id_rol,
+        programa_asignado=datos.programa_asignado.strip() if datos.programa_asignado else None,
         activo=True,
     )
+    db.add(nuevo)
+    db.flush()
 
-    try:
-        db.add(nuevo_usuario)
-        db.commit()
-        return {"mensaje": f"Usuario {user.nombre} creado exitosamente con el rol ID {user.id_rol}"}
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error al guardar en base de datos: {str(e)}")
-
-
-@router.patch("/usuarios/{id_usuario}/estado")
-def cambiar_estado_usuario(
-    id_usuario: int,
-    db: Session = Depends(get_db),
-    admin_actual: Usuario = Depends(requerir_roles([3])),
-):
-    usuario = db.query(Usuario).filter(Usuario.id_usuario == id_usuario).first()
-    if not usuario:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
-    usuario.activo = not usuario.activo
+    db.add(
+        LogAuditoria(
+            id_usuario=usuario_actual.id_usuario,
+            accion="CREACION_USUARIO",
+            payload_json={
+                "admin_rut": usuario_actual.rut,
+                "usuario_creado_id": nuevo.id_usuario,
+                "usuario_creado_rut": nuevo.rut,
+                "rol_asignado": datos.rol.value,
+                "programa_asignado": nuevo.programa_asignado,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+    )
     db.commit()
-    return {"mensaje": "Estado actualizado", "activo": usuario.activo}
+    db.refresh(nuevo)
+
+    return {
+        "mensaje": "Usuario creado correctamente",
+        "id_usuario": nuevo.id_usuario,
+        "rut": nuevo.rut,
+        "nombre": nuevo.nombre,
+        "rol": datos.rol.value,
+        "programa_asignado": nuevo.programa_asignado,
+    }
 
 
 @router.get("/usuarios")
-def obtener_usuarios(
+def listar_usuarios(
     db: Session = Depends(get_db),
-    admin_actual: Usuario = Depends(requerir_roles([3])),
+    usuario_actual: Usuario = Depends(requerir_roles([3])),
 ):
-    usuarios = db.query(Usuario).order_by(Usuario.id_usuario.desc()).all()
-
+    usuarios = db.query(Usuario).order_by(Usuario.id_usuario.asc()).all()
+    roles_map = {r.id_rol: r.nombre_rol for r in db.query(SysRole).all()}
     return [
         {
-            "id": u.id_usuario,
+            "id_usuario": u.id_usuario,
             "rut": u.rut,
             "nombre": u.nombre,
             "email": u.email,
             "id_rol": u.id_rol,
+            "rol": roles_map.get(u.id_rol, "Desconocido"),
             "programa_asignado": u.programa_asignado,
-            "ultimo_acceso": u.ultimo_acceso.isoformat() if u.ultimo_acceso else None,
             "activo": u.activo,
+            "ultimo_acceso": u.ultimo_acceso.isoformat() if u.ultimo_acceso else None,
         }
         for u in usuarios
     ]
+
+
+class CambioEstadoUsuario(BaseModel):
+    activo: bool
+
+
+class AsignacionProgramaUsuario(BaseModel):
+    programa_asignado: Optional[str] = None
+
+
+@router.patch("/usuarios/{id_usuario}/estado")
+def actualizar_estado_usuario(
+    id_usuario: int,
+    datos: CambioEstadoUsuario,
+    db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(requerir_roles([3])),
+):
+    objetivo = db.query(Usuario).filter(Usuario.id_usuario == id_usuario).first()
+    if not objetivo:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+
+    estado_anterior = objetivo.activo
+    objetivo.activo = datos.activo
+
+    db.add(
+        LogAuditoria(
+            id_usuario=usuario_actual.id_usuario,
+            accion="CAMBIO_ESTADO_USUARIO",
+            payload_json={
+                "admin_rut": usuario_actual.rut,
+                "usuario_afectado_rut": objetivo.rut,
+                "activo_anterior": estado_anterior,
+                "activo_nuevo": datos.activo,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+    )
+    db.commit()
+    return {"mensaje": "Estado actualizado", "rut": objetivo.rut, "activo": objetivo.activo}
+
+
+@router.patch("/usuarios/{id_usuario}/programa")
+def asignar_programa_usuario(
+    id_usuario: int,
+    datos: AsignacionProgramaUsuario,
+    db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(requerir_roles([3])),
+):
+    objetivo = db.query(Usuario).filter(Usuario.id_usuario == id_usuario).first()
+    if not objetivo:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+
+    prog_anterior = objetivo.programa_asignado
+    objetivo.programa_asignado = datos.programa_asignado.strip() if datos.programa_asignado else None
+
+    db.add(
+        LogAuditoria(
+            id_usuario=usuario_actual.id_usuario,
+            accion="ASIGNACION_PROGRAMA_USUARIO",
+            payload_json={
+                "admin_rut": usuario_actual.rut,
+                "usuario_afectado_rut": objetivo.rut,
+                "programa_anterior": prog_anterior,
+                "programa_nuevo": objetivo.programa_asignado,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+    )
+    db.commit()
+    return {
+        "mensaje": "Programa asignado correctamente",
+        "rut": objetivo.rut,
+        "programa_asignado": objetivo.programa_asignado,
+    }

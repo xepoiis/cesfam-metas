@@ -20,21 +20,30 @@ export default function Login() {
         e.preventDefault();
         setCargando(true);
         try {
-            const response = await api.post('/api/auth/login', null, {
-                params: { rut: rut.trim(), password },
+            const response = await api.post('/api/auth/login', {
+                rut: rut.trim(),
+                password,
             });
 
-            localStorage.setItem('token', response.data.access_token);
-            localStorage.setItem('rol', response.data.id_rol);
-            localStorage.setItem('nombre', response.data.nombre);
+            const { access_token, usuario } = response.data;
+            const idRol = usuario?.id_rol ?? response.data.id_rol;
+            const nombreUsuario = usuario?.nombre ?? response.data.nombre ?? '';
 
-            navigate(rutasPorRol[response.data.id_rol] || '/');
+            localStorage.setItem('token', access_token);
+            localStorage.setItem('rol', idRol);
+            localStorage.setItem('nombre', nombreUsuario);
+            if (usuario) {
+                localStorage.setItem('usuario', JSON.stringify(usuario));
+            }
+
+            navigate(rutasPorRol[idRol] || '/');
         } catch (error) {
-            Swal.fire(
-                'Acceso Denegado',
-                error.response?.data?.detail || 'RUT o contraseña incorrectos.',
-                'error'
-            );
+            const detalle = error.response?.data?.detail;
+            const mensaje =
+                typeof detalle === 'string'
+                    ? detalle
+                    : 'RUT o contraseña incorrectos.';
+            Swal.fire('Acceso Denegado', mensaje, 'error');
         } finally {
             setCargando(false);
         }
