@@ -14,6 +14,7 @@ const PLANTILLAS_RAPIDAS = [
         celda_numerador: 'C31',
         origen_denominador: 'CELDA_REM',
         celda_denominador: 'C17',
+        formula_denominador: '',
         incluye_extrasistema: true,
         meta_anual: 25.0,
         metas_corte: { '4': 10.0, '7': 16.0, '10': 21.0, '12': 25.0 },
@@ -29,6 +30,7 @@ const PLANTILLAS_RAPIDAS = [
         celda_numerador: 'C29',
         origen_denominador: 'CELDA_REM',
         celda_denominador: 'C16',
+        formula_denominador: '',
         incluye_extrasistema: true,
         meta_anual: 54.0,
         metas_corte: { '4': 20.0, '7': 35.0, '10': 46.0, '12': 54.0 },
@@ -44,6 +46,7 @@ const PLANTILLAS_RAPIDAS = [
         celda_numerador: 'B12',
         origen_denominador: 'PIV_MENSUAL',
         celda_denominador: 'B24',
+        formula_denominador: '',
         incluye_extrasistema: true,
         meta_anual: 80.0,
         metas_corte: { '4': 65.0, '7': 70.0, '10': 76.0, '12': 80.0 },
@@ -59,6 +62,7 @@ const PLANTILLAS_RAPIDAS = [
         celda_numerador: 'C13',
         origen_denominador: 'CELDA_REM',
         celda_denominador: 'C11',
+        formula_denominador: '',
         incluye_extrasistema: false,
         meta_anual: 92.5,
         metas_corte: { '4': 85.0, '7': 88.0, '10': 90.0, '12': 92.5 },
@@ -72,7 +76,6 @@ export default function ModuloParametrizacion() {
     const [modoEdicion, setModoEdicion] = useState(false);
     const [indicadorEditandoId, setIndicadorEditandoId] = useState(null);
 
-    // Campos de regla de indicador (IndicadorConfigCreate / IndicadorReplaceRequest)
     const [codigo, setCodigo] = useState('');
     const [nombre, setNombre] = useState('');
     const [instrumento, setInstrumento] = useState('IAAPS');
@@ -84,6 +87,7 @@ export default function ModuloParametrizacion() {
     const [celdaNum, setCeldaNum] = useState('C31');
     const [origenDenominador, setOrigenDenominador] = useState('CELDA_REM');
     const [celdaDen, setCeldaDen] = useState('C17');
+    const [formulaDen, setFormulaDen] = useState('');
     const [parametroPivCustom, setParametroPivCustom] = useState('');
     const [incluyeExtrasistema, setIncluyeExtrasistema] = useState(true);
     const [metaAnual, setMetaAnual] = useState(80);
@@ -93,7 +97,6 @@ export default function ModuloParametrizacion() {
     const [corte12, setCorte12] = useState(80);
     const [motivoCambio, setMotivoCambio] = useState('');
 
-    // Campos de Población PIV
     const [pivParametro, setPivParametro] = useState('META_4A_DM2');
     const [pivMes, setPivMes] = useState('Junio');
     const [pivAnio, setPivAnio] = useState(2026);
@@ -132,6 +135,7 @@ export default function ModuloParametrizacion() {
         setCeldaNum(p.celda_numerador);
         setOrigenDenominador(p.origen_denominador);
         setCeldaDen(p.celda_denominador || '');
+        setFormulaDen(p.formula_denominador || '');
         setIncluyeExtrasistema(p.incluye_extrasistema);
         setMetaAnual(p.meta_anual);
         setCorte4(p.metas_corte['4'] ?? 25);
@@ -155,6 +159,7 @@ export default function ModuloParametrizacion() {
         setCeldaNum('C31');
         setOrigenDenominador('CELDA_REM');
         setCeldaDen('C17');
+        setFormulaDen('');
         setParametroPivCustom('');
         setIncluyeExtrasistema(true);
         setMetaAnual(80);
@@ -176,9 +181,10 @@ export default function ModuloParametrizacion() {
         setAnio(ind.anio || 2026);
         setSerieRem(ind.serie_rem || 'REM_A');
         setHojaExcel(ind.hoja_excel);
-        setCeldaNum(ind.celda_numerador);
+        setCeldaNum(ind.celda_numerador || '');
         setOrigenDenominador(ind.origen_denominador || 'CELDA_REM');
         setCeldaDen(ind.celda_denominador || '');
+        setFormulaDen(ind.formula_denominador || '');
         setParametroPivCustom(ind.filtro_piv?.parametro || '');
         setIncluyeExtrasistema(Boolean(ind.incluye_extrasistema));
         setMetaAnual(Number(ind.meta_anual ?? ind.meta_esperada_pct ?? 80));
@@ -204,6 +210,11 @@ export default function ModuloParametrizacion() {
                 ? { parametro: parametroPivCustom.trim().toUpperCase() }
                 : null;
 
+        const celdaDenominadorPayload =
+            origenDenominador === 'CELDA_REM' ? celdaDen.trim().toUpperCase() : null;
+        const formulaDenominadorPayload =
+            origenDenominador === 'FORMULA' ? formulaDen.trim().toUpperCase() : null;
+
         try {
             if (modoEdicion && indicadorEditandoId) {
                 if (motivoCambio.trim().length < 5) {
@@ -222,8 +233,8 @@ export default function ModuloParametrizacion() {
                     hoja_excel: hojaExcel.trim(),
                     celda_numerador: celdaNum.trim().toUpperCase(),
                     origen_denominador: origenDenominador,
-                    celda_denominador:
-                        origenDenominador === 'CELDA_REM' ? celdaDen.trim().toUpperCase() : celdaDen.trim().toUpperCase() || null,
+                    celda_denominador: celdaDenominadorPayload,
+                    formula_denominador: formulaDenominadorPayload,
                     filtro_piv: filtroPivPayload,
                     incluye_extrasistema: incluyeExtrasistema,
                     meta_anual: Number(metaAnual),
@@ -243,8 +254,8 @@ export default function ModuloParametrizacion() {
                     hoja_excel: hojaExcel.trim(),
                     celda_numerador: celdaNum.trim().toUpperCase(),
                     origen_denominador: origenDenominador,
-                    celda_denominador:
-                        origenDenominador === 'CELDA_REM' ? celdaDen.trim().toUpperCase() : celdaDen.trim().toUpperCase() || null,
+                    celda_denominador: celdaDenominadorPayload,
+                    formula_denominador: formulaDenominadorPayload,
                     filtro_piv: filtroPivPayload,
                     incluye_extrasistema: incluyeExtrasistema,
                     meta_anual: Number(metaAnual),
@@ -497,6 +508,7 @@ export default function ModuloParametrizacion() {
                                         >
                                             <option value="CELDA_REM">CELDA_REM (Planilla)</option>
                                             <option value="PIV_MENSUAL">PIV_MENSUAL (BD)</option>
+                                            <option value="FORMULA">FORMULA (Suma celdas)</option>
                                         </select>
                                     </div>
 
@@ -504,6 +516,8 @@ export default function ModuloParametrizacion() {
                                         <label className="block text-xs font-bold text-slate-700 mb-1">
                                             {origenDenominador === 'PIV_MENSUAL'
                                                 ? 'Parámetro PIV (Opcional)'
+                                                : origenDenominador === 'FORMULA'
+                                                ? 'Fórmula Denominador'
                                                 : 'Celda Denominador'}
                                         </label>
                                         {origenDenominador === 'PIV_MENSUAL' ? (
@@ -513,6 +527,15 @@ export default function ModuloParametrizacion() {
                                                 onChange={(e) => setParametroPivCustom(e.target.value)}
                                                 placeholder={codigo || 'Usa código indicador'}
                                                 className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm uppercase font-mono bg-white"
+                                            />
+                                        ) : origenDenominador === 'FORMULA' ? (
+                                            <input
+                                                type="text"
+                                                value={formulaDen}
+                                                onChange={(e) => setFormulaDen(e.target.value)}
+                                                placeholder="Ej: C15+C16+C17"
+                                                className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm uppercase font-mono bg-white"
+                                                required
                                             />
                                         ) : (
                                             <input
@@ -636,7 +659,7 @@ export default function ModuloParametrizacion() {
                     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
                             <h3 className="font-bold text-slate-800 text-base">
-                                Indicadores Configurados en PostgreSQL ({indicadores.length})
+                                Indicadores Configurados ({indicadores.length})
                             </h3>
                         </div>
                         <div className="overflow-x-auto">
@@ -675,10 +698,12 @@ export default function ModuloParametrizacion() {
                                             <td className="px-6 py-4 text-xs font-mono text-slate-600">
                                                 {ind.serie_rem} • Hoja: <strong>{ind.hoja_excel}</strong>
                                                 <br />
-                                                Num: <strong>{ind.celda_numerador}</strong> | Den:{' '}
+                                                Num: <strong>{ind.formula_numerador || ind.celda_numerador}</strong> | Den:{' '}
                                                 <strong>
                                                     {ind.origen_denominador === 'PIV_MENSUAL'
                                                         ? 'PIV Oficial'
+                                                        : ind.origen_denominador === 'FORMULA'
+                                                        ? ind.formula_denominador
                                                         : ind.celda_denominador}
                                                 </strong>
                                             </td>

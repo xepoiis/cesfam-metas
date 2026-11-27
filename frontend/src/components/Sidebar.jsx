@@ -57,6 +57,7 @@ export default function Sidebar() {
             modulos: [
                 { ruta: '/jefe-programa', icono: 'fa-heart-pulse', label: 'Mi Programa' },
                 { ruta: '/jefe-programa/transversales', icono: 'fa-layer-group', label: 'Programas Transversales' },
+                { ruta: '/jefe-programa/extrasistema', icono: 'fa-notes-medical', label: 'Atenciones Extrasistema' },
             ],
         },
         3: {
@@ -74,6 +75,7 @@ export default function Sidebar() {
             modulos: [
                 { ruta: '/subdireccion', icono: 'fa-file-arrow-up', label: 'Cargar Planilla REM' },
                 { ruta: '/subdireccion/parametrizacion', icono: 'fa-sliders', label: 'Metas y Parámetros' },
+                { ruta: '/subdireccion/historial', icono: 'fa-clock-rotate-left', label: 'Historial Versiones REM' },
                 { ruta: '/subdireccion/reportes', icono: 'fa-chart-column', label: 'Reportes Consolidados' },
             ],
         },

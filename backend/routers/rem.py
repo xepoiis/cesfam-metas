@@ -241,6 +241,11 @@ def guardar_indicador_parametrizado(
             status_code=422,
             detail="Debe indicar 'celda_denominador' cuando origen_denominador es 'CELDA_REM'.",
         )
+    if datos.origen_denominador == "FORMULA" and not datos.formula_denominador:
+        raise HTTPException(
+            status_code=422,
+            detail="Debe indicar 'formula_denominador' cuando origen_denominador es 'FORMULA'.",
+        )
 
     celda_num = validar_coordenada_celda(datos.celda_numerador, "numerador") if datos.celda_numerador else None
     celda_den = validar_coordenada_celda(datos.celda_denominador, "denominador") if datos.celda_denominador else None
@@ -342,6 +347,11 @@ def reemplazar_configuracion_indicador(
         raise HTTPException(
             status_code=422,
             detail="Debe indicar 'celda_denominador' cuando origen_denominador es 'CELDA_REM'.",
+        )
+    if datos.origen_denominador == "FORMULA" and not datos.formula_denominador:
+        raise HTTPException(
+            status_code=422,
+            detail="Debe indicar 'formula_denominador' cuando origen_denominador es 'FORMULA'.",
         )
 
     celda_num = validar_coordenada_celda(datos.celda_numerador, "numerador") if datos.celda_numerador else None
@@ -485,7 +495,7 @@ def registrar_parametro_piv(
 def registrar_atenciones_extrasistema(
     datos: ExtrasistemaCreate,
     db: Session = Depends(get_db),
-    usuario_actual: Usuario = Depends(requerir_roles([3, 4])),
+    usuario_actual: Usuario = Depends(requerir_roles([2, 3, 4])),
 ):
     db.add(
         TablaExtrasistema(
@@ -952,12 +962,6 @@ async def reemplazar_carga_rem(
         db=db,
     )
 
-    if carga_anterior.sha256_archivo and carga_anterior.sha256_archivo == datos["sha256_archivo"]:
-        raise HTTPException(
-        status_code=status.HTTP_409_CONFLICT,
-        detail="El archivo subido es idéntico (mismo SHA-256) a la carga vigente actual.",
-    )
-
     try:
         nueva_version = (carga_anterior.version or 1) + 1
         valor_anterior = float(carga_anterior.valor_obtenido or 0)
@@ -1173,6 +1177,7 @@ def obtener_resumen_metas(
             )
         )
         q_rem = q_rem.filter(func.upper(TablaRemMensual.codigo_indicador).in_(codigos_permitidos))
+        q_extra = q_extra.filter(func.upper(TablaExtrasistema.meta_asociada).in_(codigos_permitidos))
     elif area_programa:
         q_iaaps = q_iaaps.filter(func.lower(TablaContinuidadIAAPS.area_programa) == area_programa.strip().lower())
 

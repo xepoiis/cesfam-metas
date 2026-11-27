@@ -3,23 +3,32 @@ import api from '../../services/api';
 import Swal from 'sweetalert2';
 
 export default function ExtrasistemaJefe() {
-    const [mes, setMes] = useState('Octubre');
+    const [indicadores, setIndicadores] = useState([]);
+    const [mes, setMes] = useState('Junio');
     const [anio, setAnio] = useState(2026);
-    const [metaAsociada, setMetaAsociada] = useState('IAAPS_DM2');
+    const [metaAsociada, setMetaAsociada] = useState('');
     const [cantidadAtenciones, setCantidadAtenciones] = useState('');
     const [aportes, setAportes] = useState([]);
 
-    const cargarAportes = async () => {
+    const cargarDatos = async () => {
         try {
-            const res = await api.get('/api/rem/resumen');
-            setAportes(res.data.registros_extrasistema || []);
+            const [resInd, resRes] = await Promise.all([
+                api.get('/api/rem/indicadores'),
+                api.get('/api/rem/resumen'),
+            ]);
+            const lista = resInd.data || [];
+            setIndicadores(lista);
+            if (lista.length > 0 && !metaAsociada) {
+                setMetaAsociada(lista[0].codigo);
+            }
+            setAportes(resRes.data.registros_extrasistema || []);
         } catch (err) {
             console.error('Error cargando extrasistema:', err);
         }
     };
 
     useEffect(() => {
-        cargarAportes();
+        cargarDatos();
     }, []);
 
     const registrarExtrasistema = async (e) => {
@@ -33,7 +42,7 @@ export default function ExtrasistemaJefe() {
             });
             Swal.fire('Aporte Registrado', res.data.mensaje, 'success');
             setCantidadAtenciones('');
-            cargarAportes();
+            cargarDatos();
         } catch (err) {
             Swal.fire('Error', err.response?.data?.detail || 'No se pudo registrar el aporte', 'error');
         }
@@ -47,19 +56,31 @@ export default function ExtrasistemaJefe() {
             </div>
 
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <form onSubmit={registrarExtrasistema} className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-                    <div>
-                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Meta Asociada</label>
-                        <select
-                            value={metaAsociada}
-                            onChange={(e) => setMetaAsociada(e.target.value)}
-                            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                        >
-                            <option value="IAAPS_DM2">IAAPS_DM2</option>
-                            <option value="IAAPS_HTA">IAAPS_HTA</option>
-                            <option value="IAAPS_INF">IAAPS_INF</option>
-                            <option value="IAAPS_PAP">IAAPS_PAP</option>
-                        </select>
+                <form onSubmit={registrarExtrasistema} className="grid grid-cols-1 md:grid-cols-6 gap-4 items-end">
+                    <div className="md:col-span-2">
+                        <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Indicador Asociado</label>
+                        {indicadores.length > 0 ? (
+                            <select
+                                value={metaAsociada}
+                                onChange={(e) => setMetaAsociada(e.target.value)}
+                                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                            >
+                                {indicadores.map((ind) => (
+                                    <option key={ind.codigo} value={ind.codigo}>
+                                        {ind.codigo} — {ind.nombre}
+                                    </option>
+                                ))}
+                            </select>
+                        ) : (
+                            <input
+                                type="text"
+                                value={metaAsociada}
+                                onChange={(e) => setMetaAsociada(e.target.value)}
+                                placeholder="Ej: META_4A_DM2"
+                                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase"
+                                required
+                            />
+                        )}
                     </div>
                     <div>
                         <label className="block text-xs font-bold text-slate-600 uppercase mb-1">Mes</label>
@@ -114,7 +135,7 @@ export default function ExtrasistemaJefe() {
                     <tbody className="divide-y divide-slate-200">
                         {aportes.map((a) => (
                             <tr key={a.id_extra}>
-                                <td className="px-6 py-3 font-bold text-slate-800">{a.meta_asociada}</td>
+                                <td className="px-6 py-3 font-mono font-bold text-brand-800">{a.meta_asociada}</td>
                                 <td className="px-6 py-3">{a.mes} {a.anio}</td>
                                 <td className="px-6 py-3 text-right font-bold text-blue-700">{a.cantidad_atenciones}</td>
                             </tr>

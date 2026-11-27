@@ -5,7 +5,7 @@ import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from passlib.context import CryptContext
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -247,6 +247,10 @@ class AsignacionProgramaUsuario(BaseModel):
     programa_asignado: Optional[str] = None
 
 
+class CambioPasswordUsuario(BaseModel):
+    nueva_password: str = Field(..., min_length=6, max_length=128)
+
+
 @router.patch("/usuarios/{id_usuario}/estado")
 def actualizar_estado_usuario(
     id_usuario: int,
@@ -310,4 +314,43 @@ def asignar_programa_usuario(
         "mensaje": "Programa asignado correctamente",
         "rut": objetivo.rut,
         "programa_asignado": objetivo.programa_asignado,
+    }
+
+
+@router.patch("/usuarios/{id_usuario}/password")
+def cambiar_password_usuario(
+    id_usuario: int,
+    datos: CambioPasswordUsuario,
+    db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(requerir_roles([3])),
+):
+    objetivo = db.query(Usuario).filter(Usuario.id_usuario == id_usuario).first()
+    if not objetivo:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+
+    nueva_clave = datos.nueva_password.strip()
+    if len(nueva_clave) < 6:
+        raise HTTPException(
+            status_code=422,
+            detail="La contraseña debe tener al menos 6 caracteres.",
+        )
+
+    objetivo.password_hash = hashear_password(nueva_clave)
+
+    db.add(
+        LogAuditoria(
+            id_usuario=usuario_actual.id_usuario,
+            accion="CAMBIO_PASSWORD_USUARIO",
+            payload_json={
+                "admin_rut": usuario_actual.rut,
+                "usuario_afectado_id": objetivo.id_usuario,
+                "usuario_afectado_rut": objetivo.rut,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+    )
+    db.commit()
+    return {
+        "mensaje": f"Contraseña actualizada correctamente para {objetivo.nombre}",
+        "rut": objetivo.rut,
     }

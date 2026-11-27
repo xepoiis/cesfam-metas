@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import api from '../services/api';
+import api, { remService } from '../services/api';
+import Swal from 'sweetalert2';
 
 export default function ModuloReportesComparativos({ titulo = 'Reportes por Área y Comparativa Histórica' }) {
     const [mesFiltro, setMesFiltro] = useState('');
@@ -51,21 +52,57 @@ export default function ModuloReportesComparativos({ titulo = 'Reportes por Áre
         enlace.click();
     };
 
+    const descargarExcel = async () => {
+        try {
+            await remService.exportarExcel({
+                anio: anioFiltro ? Number(anioFiltro) : undefined,
+                mes: mesFiltro || undefined,
+            });
+        } catch (err) {
+            Swal.fire('Error', err.response?.data?.detail || 'No se pudo generar el reporte Excel', 'error');
+        }
+    };
+
+    const descargarPDF = async () => {
+        try {
+            await remService.exportarPDF({
+                anio: anioFiltro ? Number(anioFiltro) : undefined,
+                mes: mesFiltro || undefined,
+            });
+        } catch (err) {
+            Swal.fire('Error', err.response?.data?.detail || 'No se pudo generar el reporte PDF', 'error');
+        }
+    };
+
     return (
         <div className="space-y-6">
             <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-200 pb-3">
                 <div>
                     <h2 className="text-2xl font-bold text-slate-800">{titulo}</h2>
                     <p className="text-sm text-slate-500">
-                        Consulta por corte mensual, trazabilidad de versiones REM y exportación CSV para Power BI / Excel
+                        Consulta por corte mensual, trazabilidad de versiones REM y exportación oficial en CSV, Excel y PDF
                     </p>
                 </div>
-                <button
-                    onClick={exportarCSV}
-                    className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2 rounded-lg text-sm shadow"
-                >
-                    <i className="fa-solid fa-file-csv mr-2"></i>Exportar CSV
-                </button>
+                <div className="flex flex-wrap gap-2">
+                    <button
+                        onClick={exportarCSV}
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-3.5 py-2 rounded-lg text-xs shadow"
+                    >
+                        <i className="fa-solid fa-file-csv mr-1.5"></i>Exportar CSV
+                    </button>
+                    <button
+                        onClick={descargarExcel}
+                        className="bg-teal-700 hover:bg-teal-800 text-white font-bold px-3.5 py-2 rounded-lg text-xs shadow"
+                    >
+                        <i className="fa-solid fa-file-excel mr-1.5"></i>Excel Oficial
+                    </button>
+                    <button
+                        onClick={descargarPDF}
+                        className="bg-rose-700 hover:bg-rose-800 text-white font-bold px-3.5 py-2 rounded-lg text-xs shadow"
+                    >
+                        <i className="fa-solid fa-file-pdf mr-1.5"></i>PDF Ejecutivo
+                    </button>
+                </div>
             </div>
 
             {/* Filtros por período y vigencia */}
